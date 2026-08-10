@@ -55,6 +55,7 @@ cat("Grid size:", dim(lon2d), "\n")
 cat("Lon range:", range(lon2d, na.rm = TRUE), "\n")
 # ~ 156.9248 254.9719
 cat("Lat range:", range(lat2d, na.rm = TRUE), "\n")
+
 # 10.80904 - 80.71795
 cat("Depth range:", range(depth, na.rm = TRUE), "\n")
 # 5 - 6500
@@ -327,12 +328,16 @@ ggplot(df, aes(x = time)) +
   geom_line(aes(y = sst),      color = "black", linewidth = 0.75) +
   geom_line(aes(y = thresh_90), color = "black", linetype = "dashed", linewidth = 0.5) +
   labs(
-    title    = paste("SMHW | lon: -122.02",
-                     "lat:", round(lat2d[ilon, ilat], 2)),
-    subtitle = paste("Method from Freeman et al. | P90 threshold (dashed) | Red = SMHW\n",
-                     "ADAPTATIONS: monthly res; 3-month window; 2-month min duration"),
+    title    = paste("SMHW | ", "lat:", round(lat2d[ilon, ilat], 2), " lon: -122.02"),
+    subtitle = paste("P90 threshold (dashed) | Red = SMHW\n"),
     y = "SST (°C)", x = NULL
-  ) 
+  ) + theme_light() +
+  theme(
+    plot.title = element_text(size = 18, face = "bold"),
+    plot.subtitle = element_text(size = 18),
+    axis.title = element_text(size = 18),
+    axis.text = element_text(size = 18)
+  )
 
 ggplot(df, aes(x = time)) +
   geom_rect(
@@ -347,7 +352,7 @@ ggplot(df, aes(x = time)) +
                      "lat:", round(lat2d[ilon, ilat], 2)),
     subtitle = paste("Method from Freeman et al. | P90 threshold (dashed) | Red = SMHW\n"),
     y = "SST (°C)", x = NULL
-  ) + theme_light()
+  ) + theme_light() 
 
 
 # PART 1b: SMHW Full Grid ------------------------------------------------------
@@ -698,6 +703,36 @@ ggplot(df_bT, aes(x = time)) +
     y = "Bottom Temperature (°C)", x = NULL
   ) + theme_light()
 
+
+ggplot(df, aes(x = time)) +
+  geom_rect(
+    data = df_bT %>% filter(events_bT == 1),
+    aes(xmin = time - 15, xmax = time + 15, ymin = -Inf, ymax = Inf),
+    fill = "red", alpha = 0.5
+  ) +
+  geom_line(aes(y = sst),      color = "black", linewidth = 0.75) +
+  geom_line(aes(y = thresh_90), color = "black", linetype = "dashed", linewidth = 0.5) +
+  labs(
+    title    = paste("BMHW | ", "lat:", round(lat2d[ilon, ilat], 2), " lon: -122.02"),
+    subtitle = paste("P90 threshold (dashed) | Red = BMHW\n"),
+    y = "Bottom Temperature (°C)", x = NULL
+  ) + theme_light() +
+  theme(
+    plot.title = element_text(size = 18, face = "bold"),
+    plot.subtitle = element_text(size = 18),
+    axis.title = element_text(size = 18),
+    axis.text = element_text(size = 18)
+  ) + scale_x_date(
+    date_breaks = "1 year",
+    date_labels = "%Y"
+  ) + theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1,
+      size = 18
+    )
+  )
+
 # Grid dimensions (already known)
 n_ih    <- 342
 n_jh    <- 816
@@ -1009,14 +1044,35 @@ ggplot(df_compare, aes(x = time)) +
   geom_line(aes(y = scale(z_bT)[, 1],  color = "Bottom Temp"), linewidth = 1) +
   scale_color_manual(values = c("SST" = "#FFC1C1", "Bottom Temp" = "lightblue")) +
   labs(
-    title    = paste("Compound SMHW + BMHW | lon: -122.02",
-                     "lat:", round(lat2d[ilon, ilat], 2)),
+    title    = paste("Compound SMHW + BMHW | lat:", round(lat2d[ilon, ilat], 2), " lon: -122.02"),
     subtitle = paste(
       "Gold = compound\n"
     ),
     y = "Standardized Anomaly (z-score)", x = NULL, color = NULL
-  ) + theme_light()
+  ) + 
+  guides(
+    color = guide_legend(
+      override.aes = list(linewidth = 2)
+    )
+  ) +
+  theme_light() +
+  theme(
+    plot.title = element_text(size = 18, face = "bold"),
+    plot.subtitle = element_text(size = 18),
+    axis.title = element_text(size = 18),
+    axis.text = element_text(size = 18),
+    legend.text = element_text(size = 18)
+  )
 
+library(magick)
+
+img <- image_read("~/738e8c29fc4c596e57e4069fe0180a50.jpg")
+
+# Remove white background
+img_transparent <- image_transparent(img, color = "white", fuzz = 20)
+
+image_write(img_transparent, "figure_transparent.png")
+getwd()
 
 print(sst_events)
 print(bT_events)
@@ -2315,10 +2371,18 @@ plot_spatial_sf_counts(res_sst_bT$n_events, bottom_mask,
                        "SMHW × BMHW Number of Events", "Events",
                        palette = "viridis")
 
+plot_spatial_sf_counts(res_sst_bT$n_events, bottom_mask,
+                       "SMHW × BMHW Number of Events", "Events",
+                       palette = "viridis") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1, colour = "grey80"))
+
 # SMHW x SHX
 plot_spatial_sf_counts(res_sst_shx$n_events, ocean_mask,
                        "SMHW × SHX Number of Events", "Events",
-                       palette = "cividis")
+                       palette = "cividis") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1, colour = "grey80"))
+
+
 
 # BMHW × SHX
 # find the 5+ hotspots specifically
@@ -2347,28 +2411,142 @@ hotspot_df <- data.frame(
 )
 
 # Full domain
-plot_spatial_sf_counts(res_triple$n_events, bottom_mask,
+plot_spatial_sf(res_triple$n_events, bottom_mask,
                        "Triple Compound Number of Events", "Events") +
   geom_point(data = hotspot_df, aes(x = lon, y = lat),
              shape = 21, size = 6, stroke = 1.8,
-             color = "cyan", fill = NA)
+             color = "blue", fill = NA)
 
 # Zoom 1: 48-75°N, west boundary unchanged (-180), east cut at -120
-plot_spatial_sf_counts(res_triple$n_events, bottom_mask,
-                       "Triple Compound — Northern Zoom", "Events",
-                       xlim = c(-180, -120), ylim = c(48, 75)) +
-  geom_point(data = hotspot_df, aes(x = lon, y = lat),
-             shape = 21, size = 8, stroke = 2,
-             color = "cyan", fill = NA)
+plot_spatial_sf_counts(
+  res_triple$n_events,
+  bottom_mask,
+  "Triple Compound — Northern Zoom",
+  "Events",
+  xlim = c(-180, -120),
+  ylim = c(48, 75)
+) +
+  scale_fill_manual(
+    values = c(
+      "1"   = "#4FC3F7",  # bright cyan
+      "2"   = "#FFD54F"  # yellow
+    ),
+    drop = FALSE,
+    name = "Events"
+  ) +
+  theme(
+    panel.background = element_rect(fill = "black", colour = NA),
+    plot.background = element_rect(fill = "grey10", colour = NA)
+  ) +
+  geom_point(
+    data = hotspot_df,
+    aes(x = lon, y = lat),
+    shape = 21,
+    size = 8,
+    stroke = 2,
+    color = "white",
+    fill = NA
+  )
 
 # Zoom 2: 15-35°N, -122 to -100
-plot_spatial_sf_counts(res_triple$n_events, bottom_mask,
-                       "Triple Compound — Southern Zoom", "Events",
-                       xlim = c(-122, -100), ylim = c(15, 35)) +
-  geom_point(data = hotspot_df, aes(x = lon, y = lat),
-             shape = 21, size = 8, stroke = 2,
-             color = "cyan", fill = NA)
+plot_spatial_sf_counts(
+  res_triple$n_events,
+  bottom_mask,
+  "Triple Compound — Southern Zoom",
+  "Events",
+  xlim = c(-122, -100),
+  ylim = c(15, 35)
+) +
+  scale_fill_manual(
+    values = c(
+      "1"   = "#4FC3F7",  # bright cyan
+      "2"   = "#FFD54F"  # yellow
+    ),
+    drop = FALSE,
+    name = "Events"
+  ) +
+  theme(
+    panel.background = element_rect(fill = "black", colour = NA),
+    plot.background = element_rect(fill = "grey10", colour = NA)
+  ) +
+  geom_point(
+    data = hotspot_df,
+    aes(x = lon, y = lat),
+    shape = 21,
+    size = 8,
+    stroke = 2,
+    color = "white",
+    fill = NA
+  )
 
+library(ggplot2)
+
+library(ggplot2)
+
+# ── Dummy data: two synthetic oxygen profiles ──────────────────────────
+# Discrete depth levels standing in for model vertical layers (oxygen is
+# linearly interpolated between these before HLD is defined — Freeman et
+# al. Sect 2.3)
+depth_levels <- seq(0, 400, by = 20)
+
+o2_defined   <- 280 - 220 / (1 + exp(-(depth_levels - 180) / 25))
+o2_undefined <- 280 - 140 / (1 + exp(-(depth_levels - 250) / 40))
+
+hypoxic_threshold <- 62.5   # 2 mg/L ≈ 62.5 mmol/m3 (molar weight 31.998 g/mol)
+bottom_depth <- 400          # dummy bottom depth for the undefined-HLD profile
+
+df <- data.frame(
+  depth = rep(depth_levels, 2),
+  o2    = c(o2_defined, o2_undefined),
+  case  = rep(c("Defined HLD", "Undefined HLD"), each = length(depth_levels))
+)
+
+# Find the shallowest crossing (first sign change from surface downward),
+# then linearly interpolate between the two bracketing depth levels —
+# this mirrors compute_HLD_matrix()'s actual interpolation step, not just
+# a visual read-off of a smooth curve
+crossing_idx <- which(diff(sign(o2_defined - hypoxic_threshold)) != 0)[1]
+crossing_depth <- approx(
+  x = o2_defined[crossing_idx:(crossing_idx + 1)],
+  y = depth_levels[crossing_idx:(crossing_idx + 1)],
+  xout = hypoxic_threshold
+)$y
+
+# ── Plot ─────────────────────────────────────────────────────────────
+ggplot(df, aes(x = o2, y = depth, color = case)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.6) +   # discrete depth levels — interpolation happens between these
+  
+  geom_vline(xintercept = hypoxic_threshold, linetype = "dashed", color = "black") +
+  
+  # bracketing points either side of the true crossing, to show interpolation
+  annotate("point",
+           x = o2_defined[crossing_idx:(crossing_idx + 1)],
+           y = depth_levels[crossing_idx:(crossing_idx + 1)],
+           color = "steelblue", size = 2.2) +
+  annotate("segment",
+           x = o2_defined[crossing_idx], xend = o2_defined[crossing_idx + 1],
+           y = depth_levels[crossing_idx], yend = depth_levels[crossing_idx + 1],
+           color = "steelblue", linetype = "dotted", linewidth = 0.6) +
+  
+
+  
+  # Undefined HLD case: replaced with bottom depth for threshold calc,
+  # but excluded from event identification (Freeman et al. Sect 2.3)
+  annotate("point", x = o2_undefined[length(o2_undefined)], y = bottom_depth,
+           color = "gold", size = 3) +
+
+  scale_y_reverse(limits = c(410, 0)) +
+  scale_color_manual(values = c("Defined HLD" = "black", "Undefined HLD" = "grey55")) +
+  labs(
+    title = "Hypoxic Layer Depth (HLD) — schematic",
+    subtitle = "Shallowest depth at which vertically-interpolated O2 crosses the hypoxic threshold",
+    x = expression(O[2]~concentration~(mmol/m^3)),
+    y = "Depth (m)",
+    color = NULL
+  ) +
+  theme_light() +
+  theme(legend.position = "bottom")
 
 # PART 7: Regional Analyses ----------------------------------------------------
 
@@ -2742,3 +2920,17 @@ for (f in expected_files) {
 }
 
 
+library(magick)
+
+# Read the image
+img <- image_read('C:/Users/mcclo/Downloads/venn_diagram.jpg')
+
+# Make white transparent
+img_transparent <- image_transparent(img, color = "white", fuzz = 10)
+
+# Save result (must be a format supporting transparency, e.g. PNG)
+image_write(img_transparent, path = "output.png", format = "png")
+
+img <- image_read('C:/Users/mcclo/Downloads/venn_diagram.jpg')
+print(img)
+getwd()
